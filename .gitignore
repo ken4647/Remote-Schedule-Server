@@ -1,0 +1,49 @@
+# 构建输出目录
+build/
+build-*/
+
+# 编译产物
+*.o
+*.so
+*.a
+*.exe
+
+# Rust 构建产物
+**/target/
+Cargo.lock
+**/.cargo/
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+.pytest_cache/
+
+# 临时文件
+*.swp
+*.swo
+*~
+.DS_Store
+*.tmp
+*.log
+
+# IDE 文件
+.vscode/
+.idea/
+*.code-workspace
+*.sublime-*
+
+# 系统文件
+Thumbs.db
+.DS_Store
+
+# 可执行文件（demo 目录中的）
+demo/*/demo
+demo/*/demo_*
+demo/*/*.exe
+
+# 测试输出
+test/*.out
+test/*.log
+

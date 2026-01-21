@@ -1,0 +1,14 @@
+[package]
+name = "sched-client"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "sched_client"
+crate-type = ["rlib"]
+path = "src/lib.rs"
+
+[dependencies]
+
+[build-dependencies]
+
