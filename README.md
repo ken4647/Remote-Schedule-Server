@@ -53,14 +53,19 @@
 
 - GCC 编译器
 - Make 构建工具
+- Git（用于管理 submodule）
 - Python 3.x（可选，用于 Python 绑定）
 - Rust 工具链（可选，用于 Rust 绑定）
 
 ### 编译步骤
 
 ```bash
-# 克隆或进入项目目录
+# 克隆项目（包含 submodule）
+git clone --recurse-submodules <repository-url>
 cd ldpreload
+
+# 如果已经克隆了项目，需要初始化 submodule
+git submodule update --init --recursive
 
 # 编译所有组件
 make all

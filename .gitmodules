@@ -1,0 +1,3 @@
+[submodule "share/third_party/cJSON"]
+	path = share/third_party/cJSON
+	url = https://github.com/DaveGamble/cJSON.git
