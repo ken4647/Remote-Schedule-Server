@@ -392,7 +392,7 @@ static char* get_thread_tags_string(pid_t tid) {
     return result;
 }
 
-// 处理获取标记（需要返回响应）
+// 处理获取标记
 static char* handle_get_tags(cJSON *json, int client_fd) {
     cJSON *tid_obj = cJSON_GetObjectItemCaseSensitive(json, "tid");
     
@@ -497,7 +497,7 @@ char* handle_message(const char* msg, int client_fd) {
 int main() {
     unlink(SOCK_PATH);
 
-    int server_fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    int server_fd = socket(AF_UNIX, SOCK_DGRAM, 0);
     if (server_fd < 0) {
         perror("socket");
         exit(1);
@@ -513,38 +513,32 @@ int main() {
         exit(1);
     }
 
-    if (listen(server_fd, 5) < 0) {
-        perror("listen");
-        close(server_fd);
-        exit(1);
-    }
-
-    printf("Scheduler center listening on %s\n", SOCK_PATH);
+    printf("Scheduler center listening on %s (DGRAM)\n", SOCK_PATH);
 
     while (1) {
-        int client_fd = accept(server_fd, NULL, NULL);
-        if (client_fd < 0) {
-            if (errno == EINTR) continue;
-            perror("accept");
-            break;
-        }
-
         char buffer[BUF_SIZE];
-        ssize_t n = read(client_fd, buffer, sizeof(buffer) - 1);
+        struct sockaddr_un client_addr;
+        socklen_t client_len = sizeof(client_addr);
+        
+        ssize_t n = recvfrom(server_fd, buffer, sizeof(buffer) - 1, 0,
+                             (struct sockaddr*)&client_addr, &client_len);
         if (n > 0) {
             buffer[n] = '\0';
-            char *response = handle_message(buffer, client_fd);
+            char *response = handle_message(buffer, -1);
             if (response) {
                 // 发送响应
-                ssize_t ret = write(client_fd, response, strlen(response));
+                ssize_t ret = sendto(server_fd, response, strlen(response), 0,
+                                   (struct sockaddr*)&client_addr, client_len);
                 if (ret < 0) {
-                    perror("Failed to write response to client");
+                    perror("Failed to send response to client");
                 }
                 free(response);
             }
+        } else if (n < 0) {
+            if (errno == EINTR) continue;
+            perror("recvfrom");
+            break;
         }
-
-        close(client_fd);
     }
 
     close(server_fd);

@@ -41,7 +41,7 @@ pid_t sched_client_gettid(void) {
  * @brief 发送 JSON 消息到调度服务器
  */
 static int send_message_to_server(const char *json_str) {
-    int sock = socket(AF_UNIX, SOCK_STREAM, 0);
+    int sock = socket(AF_UNIX, SOCK_DGRAM, 0);
     if (sock < 0) {
         return -1;
     }
@@ -49,17 +49,11 @@ static int send_message_to_server(const char *json_str) {
     struct sockaddr_un addr = { .sun_family = AF_UNIX };
     strncpy(addr.sun_path, SOCK_PATH, sizeof(addr.sun_path) - 1);
 
-    int ret = -1;
-    if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) == 0) {
-        size_t len = strlen(json_str);
-        ssize_t n = write(sock, json_str, len);
-        if (n == (ssize_t)len) {
-            ret = 0;
-        }
-    }
-
+    size_t len = strlen(json_str);
+    ssize_t n = sendto(sock, json_str, len, 0, (struct sockaddr*)&addr, sizeof(addr));
+    
     close(sock);
-    return ret;
+    return (n == (ssize_t)len) ? 0 : -1;
 }
 
 int sched_client_set_policy(pid_t tid, int policy, int priority, int nice) {
@@ -215,7 +209,7 @@ int sched_client_clear_tags(pid_t tid) {
  * @brief 发送请求并接收响应（用于 get_tags）
  */
 static int send_and_receive(const char *json_str, char *response, size_t response_size) {
-    int sock = socket(AF_UNIX, SOCK_STREAM, 0);
+    int sock = socket(AF_UNIX, SOCK_DGRAM, 0);
     if (sock < 0) {
         return -1;
     }
@@ -223,23 +217,28 @@ static int send_and_receive(const char *json_str, char *response, size_t respons
     struct sockaddr_un addr = { .sun_family = AF_UNIX };
     strncpy(addr.sun_path, SOCK_PATH, sizeof(addr.sun_path) - 1);
 
-    int ret = -1;
-    if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) == 0) {
-        // 发送请求
-        size_t len = strlen(json_str);
-        ssize_t n = write(sock, json_str, len);
-        if (n == (ssize_t)len) {
-            // 接收响应
-            ssize_t received = read(sock, response, response_size - 1);
-            if (received > 0) {
-                response[received] = '\0';
-                ret = 0;
-            }
-        }
+    // 发送请求
+    size_t len = strlen(json_str);
+    ssize_t n = sendto(sock, json_str, len, 0, (struct sockaddr*)&addr, sizeof(addr));
+    if (n != (ssize_t)len) {
+        close(sock);
+        return -1;
     }
 
+    // 接收响应
+    struct sockaddr_un from_addr;
+    socklen_t from_len = sizeof(from_addr);
+    ssize_t received = recvfrom(sock, response, response_size - 1, 0,
+                                (struct sockaddr*)&from_addr, &from_len);
+    
     close(sock);
-    return ret;
+    
+    if (received > 0) {
+        response[received] = '\0';
+        return 0;
+    }
+    
+    return -1;
 }
 
 int sched_client_get_tags(pid_t tid, char *buffer, size_t buffer_size) {

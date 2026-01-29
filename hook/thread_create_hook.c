@@ -32,19 +32,18 @@ typedef struct hook_thread_arg{
 } hook_thread_arg;
 
 static void send_to_scheduler(const char* msg) {
-    int sock = socket(AF_UNIX, SOCK_STREAM, 0);
+    int sock = socket(AF_UNIX, SOCK_DGRAM, 0);
     if (sock < 0) return;
 
     struct sockaddr_un addr = { .sun_family = AF_UNIX };
     strncpy(addr.sun_path, SOCK_PATH, sizeof(addr.sun_path)-1);
 
-    if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) == 0) {
-        ssize_t n = write(sock, msg, strlen(msg));
-        if (n < 0) {
-            perror("write to scheduler failed");
-        } else if ((size_t)n != strlen(msg)) {
-            fprintf(stderr, "partial write\n");
-        }
+    size_t len = strlen(msg);
+    ssize_t n = sendto(sock, msg, len, 0, (struct sockaddr*)&addr, sizeof(addr));
+    if (n < 0) {
+        perror("sendto scheduler failed");
+    } else if ((size_t)n != len) {
+        fprintf(stderr, "partial send\n");
     }
     close(sock);
 }
